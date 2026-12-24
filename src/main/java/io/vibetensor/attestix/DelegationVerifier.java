@@ -29,7 +29,9 @@ import java.util.Set;
  *   <li>the {@code prf[]} ancestry is recursively verified, rejecting cycles
  *       (a repeated {@code jti});</li>
  *   <li>capability attenuation: the child {@code att} is a subset of the parent
- *       {@code att} (privilege escalation is rejected).</li>
+ *       {@code att} (privilege escalation is rejected);</li>
+ *   <li>the parent is in the child's {@code prf[]}, and at every link the
+ *       child's {@code delegator} is the parent's {@code aud}.</li>
  * </ol>
  */
 public final class DelegationVerifier {
@@ -61,11 +63,40 @@ public final class DelegationVerifier {
         Set<String> childAtt = attSet(childPayload);
         boolean subset = parentAtt.containsAll(childAtt);
 
+        String brokenLink = null;
+        if (parentSig && childSig && chainValid) {
+            brokenLink = proofs(childPayload).contains(parentToken)
+                    ? brokenLink(childPayload)
+                    : "Broken chain: a listed parent is not in the child proof chain";
+        }
+
         return new DelegationResult(
                 parentSig && chainValid,
                 childSig,
                 subset,
-                notExpired);
+                notExpired,
+                brokenLink);
+    }
+
+    /** First break in delegator/audience continuity above {@code child}, or null. */
+    private static String brokenLink(Map<String, Object> child) {
+        Object delegator = child.get("delegator");
+        for (Object token : proofs(child)) {
+            Map<String, Object> parent = decodePayload((String) token);
+            if (delegator == null || "".equals(delegator) || !delegator.equals(parent.get("aud"))) {
+                return "Broken chain: delegator is not the parent's audience";
+            }
+            String above = brokenLink(parent);
+            if (above != null) {
+                return above;
+            }
+        }
+        return null;
+    }
+
+    private static List<?> proofs(Map<String, Object> payload) {
+        Object prf = payload.get("prf");
+        return prf instanceof List ? (List<?>) prf : List.of();
     }
 
     /** Verify a single JWT compact token's EdDSA signature. Rejects non-EdDSA algorithms. */

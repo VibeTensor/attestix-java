@@ -16,7 +16,7 @@ The checkout uses Bouncy Castle `bcprov-jdk18on` 1.86, as declared in
 ./gradlew build --no-daemon
 ```
 
-The configured publication coordinates are `com.vibetensor:attestix:0.4.2`.
+The configured publication coordinates are `com.vibetensor:attestix:0.4.3`.
 These coordinates do not establish Maven Central availability or publication of
 main-branch fixes. Build a reviewed checkout or confirm the contents of the
 release you select before depending on its verification behavior.
@@ -81,9 +81,11 @@ boolean valid = result.verify();
 Import `io.vibetensor.attestix.DelegationResult` for this fragment. The caller
 supplies the trusted server key used for every signature. Verification checks
 EdDSA signatures, parent/child expiry, the child's recursive `prf` signatures
-and expiry, repeated-`jti` cycles, and capability subset between the explicit
-parent and child. It does not independently enforce capability attenuation at
-every recursive ancestor, `nbf`, `iat`, audience policy, or live revocation.
+and expiry, repeated-`jti` cycles, capability subset between the explicit
+parent and child, the parent's presence in the child's `prf`, and `delegator` =
+parent `aud` at every link (`result.brokenLink()` names a broken one). It does
+not independently enforce capability attenuation at every recursive ancestor,
+`nbf`, `iat`, audience policy, or live revocation.
 Apply the required application policy before authorizing an operation.
 
 ## Public API

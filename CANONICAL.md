@@ -32,8 +32,8 @@ parsed Map must also preserve numeric precision; conversion to binary floating
 point can lose information before canonicalization starts.
 
 Collision rejection applies to distinct keys retained in the parsed object.
-It is not a guarantee that identical duplicate names in raw JSON are detected
-before the parser constructs its Map.
+The parser of this library also refuses identical duplicate names in raw JSON.
+Another parser may drop them before it builds a Map that you pass in.
 
 ## Signed fields and encodings
 

@@ -107,6 +107,9 @@ public final class Json {
                 expect(':');
                 skipWs();
                 Object value = parseValue();
+                if (map.containsKey(key)) {
+                    throw new JsonException("Repeated key at position " + pos);
+                }
                 map.put(key, value);
                 skipWs();
                 char c = next();

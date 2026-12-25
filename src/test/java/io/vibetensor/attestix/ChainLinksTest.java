@@ -1,8 +1,10 @@
 package io.vibetensor.attestix;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.vibetensor.attestix.json.Json;
+import io.vibetensor.attestix.json.JsonException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -11,9 +13,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 class ChainLinksTest {
+
+    @Test
+    void repeatedKeysAreRefused() {
+        assertThrows(JsonException.class, () -> Json.parse("{\"a\":1,\"\\u0061\":null}"));
+        assertThrows(JsonException.class, () -> Json.parse("{\"a\":null,\"a\":1}"));
+    }
 
     @TestFactory
     List<DynamicTest> delegationChainLinks() throws Exception {
@@ -36,6 +45,20 @@ class ChainLinksTest {
                         (String) chain.get(chain.size() - 2), (String) chain.get(chain.size() - 1), key, now);
                 assertEquals(c.get("reason") == null, result.verify());
                 assertEquals(c.get("reason"), result.brokenLink());
+            }));
+        }
+        for (Object o : (List<?>) doc.get("malformed")) {
+            Map<?, ?> c = (Map<?, ?>) o;
+            List<?> chain = (List<?>) c.get("chain");
+            tests.add(DynamicTest.dynamicTest("malformed: " + c.get("name"), () -> {
+                boolean verified;
+                try {
+                    verified = Attestix.verifyDelegationChain(
+                            (String) chain.get(chain.size() - 2), (String) chain.get(chain.size() - 1), key, now).verify();
+                } catch (RuntimeException refused) {
+                    verified = false;
+                }
+                assertEquals(c.get("valid"), verified);
             }));
         }
         return tests;

@@ -8,6 +8,9 @@
   parent, at every link of the proof chain.
 - Delegation chains: reject a parent token that is not in the child's `prf`.
 - Add `DelegationResult.brokenLink()`, which names the broken link.
+- Throw `JsonException` for JSON that repeats a key, in credentials and tokens.
+- Delegation tokens: throw for a claim of the wrong type, and accept a
+  fractional `exp`.
 
 ## [0.4.2] - 2026-10-12
 

@@ -4,8 +4,6 @@ import io.vibetensor.attestix.crypto.Ed25519;
 import io.vibetensor.attestix.json.Json;
 import io.vibetensor.attestix.util.Base64Url;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashSet;
@@ -164,8 +162,7 @@ public final class DelegationVerifier {
         if (exp == null) {
             return true;
         }
-        long expSeconds = toLong(exp);
-        return now.getEpochSecond() < expSeconds;
+        return now.getEpochSecond() < Math.floor(((Number) exp).doubleValue());
     }
 
     private static Set<String> attSet(Map<String, Object> payload) {
@@ -188,7 +185,32 @@ public final class DelegationVerifier {
         if (parts.length < 2) {
             throw new IllegalArgumentException("Malformed JWT");
         }
-        return decodeJsonSegment(parts[1]);
+        Map<String, Object> claims = decodeJsonSegment(parts[1]);
+        checkClaims(claims);
+        return claims;
+    }
+
+    /** Refuse claims of the wrong type, which would otherwise read as absent. */
+    private static void checkClaims(Map<String, Object> claims) {
+        for (String name : List.of("iss", "aud", "sub", "delegator", "jti")) {
+            if (claims.containsKey(name) && !(claims.get(name) instanceof String)) {
+                throw new IllegalArgumentException(name + " is not a string");
+            }
+        }
+        for (String name : List.of("exp", "nbf", "iat")) {
+            Object value = claims.get(name);
+            if (claims.containsKey(name) && !(value instanceof Number
+                    && Double.isFinite(((Number) value).doubleValue()))) {
+                throw new IllegalArgumentException(name + " is not a number");
+            }
+        }
+        for (String name : List.of("att", "prf")) {
+            Object value = claims.get(name);
+            if (claims.containsKey(name) && !(value instanceof List
+                    && ((List<?>) value).stream().allMatch(String.class::isInstance))) {
+                throw new IllegalArgumentException(name + " is not a list of strings");
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -199,18 +221,5 @@ public final class DelegationVerifier {
             throw new IllegalArgumentException("JWT segment is not a JSON object");
         }
         return (Map<String, Object>) parsed;
-    }
-
-    private static long toLong(Object v) {
-        if (v instanceof BigInteger) {
-            return ((BigInteger) v).longValueExact();
-        }
-        if (v instanceof BigDecimal) {
-            return ((BigDecimal) v).longValueExact();
-        }
-        if (v instanceof Number) {
-            return ((Number) v).longValue();
-        }
-        throw new IllegalArgumentException("Not a numeric claim: " + v);
     }
 }

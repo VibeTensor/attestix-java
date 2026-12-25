@@ -85,7 +85,8 @@ and expiry, repeated-`jti` cycles, capability subset between the explicit
 parent and child, the parent's presence in the child's `prf`, and `delegator` =
 parent `aud` at every link (`result.brokenLink()` names a broken one). It does
 not independently enforce capability attenuation at every recursive ancestor,
-`nbf`, `iat`, audience policy, or live revocation.
+`nbf`, `iat`, audience policy, or live revocation. A delegation without an `exp`
+claim does not expire; require one in the application if you need it.
 Apply the required application policy before authorizing an operation.
 
 ## Public API

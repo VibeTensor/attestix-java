@@ -8,7 +8,8 @@
   parent, at every link of the proof chain.
 - Delegation chains: reject a parent token that is not in the child's `prf`.
 - Add `DelegationResult.brokenLink()`, which names the broken link.
-- Throw `JsonException` for JSON that repeats a key, in credentials and tokens.
+- Throw `JsonException` for JSON that repeats a key or nests more than 127 levels
+  deep, in credentials and tokens. Deep nesting caused a `StackOverflowError`.
 - Delegation tokens: throw for a claim of the wrong type, and accept a
   fractional `exp`.
 

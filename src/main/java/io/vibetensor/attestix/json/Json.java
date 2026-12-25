@@ -28,6 +28,9 @@ import java.util.Map;
  */
 public final class Json {
 
+    /** The nesting that every Attestix SDK reads in a token. */
+    private static final int MAX_DEPTH = 127;
+
     private Json() {}
 
     public static Object parse(String text) {
@@ -44,6 +47,7 @@ public final class Json {
     private static final class Parser {
         private final String s;
         int pos;
+        private int depth;
 
         Parser(String s) {
             this.s = s;
@@ -71,9 +75,13 @@ public final class Json {
             char c = s.charAt(pos);
             switch (c) {
                 case '{':
-                    return parseObject();
                 case '[':
-                    return parseArray();
+                    if (++depth > MAX_DEPTH) {
+                        throw new JsonException("Nested more than " + MAX_DEPTH + " levels deep");
+                    }
+                    Object nested = c == '{' ? parseObject() : parseArray();
+                    depth--;
+                    return nested;
                 case '"':
                     return parseString();
                 case 't':

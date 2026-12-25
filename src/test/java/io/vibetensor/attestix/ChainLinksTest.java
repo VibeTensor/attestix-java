@@ -24,6 +24,12 @@ class ChainLinksTest {
         assertThrows(JsonException.class, () -> Json.parse("{\"a\":null,\"a\":1}"));
     }
 
+    @Test
+    void deepNestingIsRefused() {
+        assertThrows(JsonException.class, () -> Json.parse("[".repeat(100_000)));
+        assertThrows(JsonException.class, () -> Attestix.verifyCredential("{\"a\":".repeat(100_000), new byte[32], Instant.now()));
+    }
+
     @TestFactory
     List<DynamicTest> delegationChainLinks() throws Exception {
         Map<?, ?> doc;

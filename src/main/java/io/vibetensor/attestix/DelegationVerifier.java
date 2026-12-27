@@ -23,11 +23,11 @@ import java.util.Set;
  * <p>Chain verification (mirrors {@code verify_delegation}):
  * <ol>
  *   <li>every JWT signature verifies under the server public key;</li>
- *   <li>no token is expired ({@code exp});</li>
+ *   <li>no token is expired ({@code exp}) or used before its {@code nbf};</li>
  *   <li>the {@code prf[]} ancestry is recursively verified, rejecting cycles
  *       (a repeated {@code jti});</li>
- *   <li>capability attenuation: the child {@code att} is a subset of the parent
- *       {@code att} (privilege escalation is rejected);</li>
+ *   <li>capability attenuation: at every link up to the root, the child
+ *       {@code att} is a subset of its parent's (privilege escalation is rejected);</li>
  *   <li>the parent is in the child's {@code prf[]}, and at every link the
  *       child's {@code delegator} is the parent's {@code aud}.</li>
  * </ol>
@@ -59,7 +59,7 @@ public final class DelegationVerifier {
 
         Set<String> parentAtt = attSet(parentPayload);
         Set<String> childAtt = attSet(childPayload);
-        boolean subset = parentAtt.containsAll(childAtt);
+        boolean subset = parentAtt.containsAll(childAtt) && narrowsAtEveryLink(childPayload);
 
         String brokenLink = null;
         if (parentSig && childSig && chainValid) {
@@ -90,6 +90,17 @@ public final class DelegationVerifier {
             }
         }
         return null;
+    }
+
+    /** Whether every token above {@code child} grants a superset of its child's capabilities. */
+    private static boolean narrowsAtEveryLink(Map<String, Object> child) {
+        for (Object token : proofs(child)) {
+            Map<String, Object> parent = decodePayload((String) token);
+            if (!attSet(parent).containsAll(attSet(child)) || !narrowsAtEveryLink(parent)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<?> proofs(Map<String, Object> payload) {
@@ -157,12 +168,14 @@ public final class DelegationVerifier {
         return true;
     }
 
+    /** {@code nbf <= now < exp}. No clock skew is allowed, like the Python service (PyJWT leeway 0). */
     private static boolean notExpired(Map<String, Object> payload, Instant now) {
         Object exp = payload.get("exp");
-        if (exp == null) {
-            return true;
+        Object nbf = payload.get("nbf");
+        if (nbf != null && ((Number) nbf).doubleValue() > now.getEpochSecond()) {
+            return false;
         }
-        return now.getEpochSecond() < Math.floor(((Number) exp).doubleValue());
+        return exp == null || now.getEpochSecond() < Math.floor(((Number) exp).doubleValue());
     }
 
     private static Set<String> attSet(Map<String, Object> payload) {

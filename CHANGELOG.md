@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.4] - Unreleased
+
+### Verification
+
+- Delegation chains: capabilities must narrow at every link up to the root.
+  Before, only the given parent and child were compared.
+- Delegation chains: reject a token whose `nbf` is later than `now`, for every
+  token up to the root. No clock skew is allowed, as in the Python service.
+
 ## [0.4.3] - 2026-12-27
 
 ### Verification

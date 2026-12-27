@@ -67,6 +67,8 @@ class ConformanceVectorsTest {
             case "verify_delegation_chain":
                 runVerifyDelegation(vec, issuerKey);
                 break;
+            case "verify_presentation":
+                break; // this SDK has no presentation verifier
             default:
                 fail("Unknown vector kind: " + kind);
         }

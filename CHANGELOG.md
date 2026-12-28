@@ -12,6 +12,10 @@
 - Credentials: reject an `issuanceDate` or `validFrom` more than 60 seconds
   later than `now`, reported by the new `VerificationResult.notBefore()`. A
   missing date is no failure. Before, a credential issued in the future passed.
+- Delegation chains: a token whose signature fails, or whose `prf` holds an
+  entry that is not a decodable token, gives an invalid result again instead
+  of throwing. Capabilities above the parent are compared only after every
+  signature verifies.
 
 ## [0.4.3] - 2026-12-27
 

@@ -67,10 +67,13 @@ public final class DelegationVerifier {
 
         Set<String> parentAtt = attSet(parentPayload);
         Set<String> childAtt = attSet(childPayload);
-        boolean subset = parentAtt.containsAll(childAtt) && narrowsAtEveryLink(childPayload);
+        boolean subset = parentAtt.containsAll(childAtt);
 
         String brokenLink = null;
         if (parentSig && childSig && chainValid) {
+            // Only now is every prf entry known to be a signed, decodable token;
+            // decoding unverified ones would throw on junk.
+            subset = subset && narrowsAtEveryLink(childPayload);
             brokenLink = proofs(childPayload).contains(parentToken)
                     ? brokenLink(childPayload)
                     : "Broken chain: a listed parent is not in the child proof chain";
@@ -125,7 +128,12 @@ public final class DelegationVerifier {
         if (parts.length != 3) {
             return false;
         }
-        Map<String, Object> header = decodeJsonSegment(parts[0]);
+        Map<String, Object> header;
+        try {
+            header = decodeJsonSegment(parts[0]);
+        } catch (RuntimeException ex) {
+            return false;
+        }
         Object alg = header.get("alg");
         if (!"EdDSA".equals(alg)) {
             // Reject alg:none and everything that is not EdDSA.

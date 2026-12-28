@@ -55,13 +55,18 @@ association in the application.
 ## Credential behavior and errors
 
 - `VerificationResult` exposes `signatureValid()`, `notExpired()`,
-  `notRevoked()`, `structureValid()`, and their combined `verify()` verdict.
+  `notRevoked()`, `structureValid()`, `notBefore()`, and their combined
+  `verify()` verdict.
 - The signed payload excludes only top-level `proof` and `credentialStatus`.
   NFC-normalized key collisions make signature verification fail.
 - Null or wrong-length pinned keys, invalid proof encoding, and canonicalization
   errors do not pass signature verification.
 - Absent `expirationDate` means no expiry. A present null, non-string, empty, or
   unparseable value fails the expiry check. Valid expiry requires `now < expiry`.
+- `issuanceDate` and `validFrom`, where present, must be no more than
+  `DelegationVerifier.CLOCK_TOLERANCE_SECONDS` (60) seconds ahead of `now`;
+  otherwise `notBefore()` is false. An absent date is no failure; a present
+  null, non-string, empty, or unparseable value fails the check.
 - Embedded revocation status is read locally. Missing status does not establish
   current revocation state; consult a trusted issuer status source separately.
 - Malformed JSON can throw `JsonException`; catch it at the input boundary.
@@ -80,8 +85,9 @@ boolean valid = result.verify();
 
 Import `io.vibetensor.attestix.DelegationResult` for this fragment. The caller
 supplies the trusted server key used for every signature. Verification checks
-EdDSA signatures, expiry (`exp`) and not-before (`nbf`, no clock skew, as in
-the Python service) of every token up to the root, repeated-`jti` cycles,
+EdDSA signatures, expiry (`exp`, no tolerance) and not-before (`nbf`, up to
+`DelegationVerifier.CLOCK_TOLERANCE_SECONDS` = 60 seconds ahead of `now` is
+accepted) of every token up to the root, repeated-`jti` cycles,
 capability attenuation at every link up to the root, the parent's presence in
 the child's `prf`, and `delegator` = parent `aud` at every link
 (`result.brokenLink()` names a broken one). It does not enforce `iat`, audience

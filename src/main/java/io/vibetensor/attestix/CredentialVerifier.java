@@ -16,9 +16,11 @@ import java.util.Set;
  * <p>The signed payload is the VC with the mutable fields {@code proof} and
  * {@code credentialStatus} removed, then JCS-canonicalized
  * ({@link Canonicalizer}). The Ed25519 signature lives in
- * {@code proof.proofValue} (padded base64url). Verification ANDs three checks:
+ * {@code proof.proofValue} (padded base64url). Verification ANDs four checks:
  * signature valid, not expired ({@code now < expirationDate}), not revoked
- * ({@code credentialStatus.revoked} falsy).
+ * ({@code credentialStatus.revoked} falsy), and not before its validity
+ * ({@code issuanceDate} and {@code validFrom}, where present, at most
+ * {@link DelegationVerifier#CLOCK_TOLERANCE_SECONDS} ahead of {@code now}).
  */
 public final class CredentialVerifier {
 
@@ -31,7 +33,7 @@ public final class CredentialVerifier {
     public static VerificationResult verifyCredential(String vcJson, byte[] issuerPublicKey, Instant now) {
         Object parsed = Json.parse(vcJson);
         if (!(parsed instanceof Map)) {
-            return new VerificationResult(false, false, false, false);
+            return new VerificationResult(false, false, false, false, false);
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> vc = (Map<String, Object>) parsed;
@@ -81,8 +83,29 @@ public final class CredentialVerifier {
 
         boolean notExpired = !vc.containsKey("expirationDate") || checkNotExpired(vc.get("expirationDate"), now);
         boolean notRevoked = checkNotRevoked(vc.get("credentialStatus"));
+        boolean notBefore = checkNotBefore(vc, "issuanceDate", now) && checkNotBefore(vc, "validFrom", now);
 
-        return new VerificationResult(signatureValid, notExpired, notRevoked, structureValid);
+        return new VerificationResult(signatureValid, notExpired, notRevoked, structureValid, notBefore);
+    }
+
+    /**
+     * An absent date is no failure; a present one must parse and be at most
+     * {@link DelegationVerifier#CLOCK_TOLERANCE_SECONDS} ahead of {@code now}.
+     */
+    private static boolean checkNotBefore(Map<String, Object> vc, String field, Instant now) {
+        if (!vc.containsKey(field)) {
+            return true;
+        }
+        Object value = vc.get(field);
+        if (!(value instanceof String) || ((String) value).isEmpty()) {
+            return false;
+        }
+        try {
+            Instant t = OffsetDateTime.parse((String) value).toInstant();
+            return !t.isAfter(now.plusSeconds(DelegationVerifier.CLOCK_TOLERANCE_SECONDS));
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     private static boolean checkNotExpired(Object expirationDate, Instant now) {

@@ -23,7 +23,8 @@ import java.util.Set;
  * <p>Chain verification (mirrors {@code verify_delegation}):
  * <ol>
  *   <li>every JWT signature verifies under the server public key;</li>
- *   <li>no token is expired ({@code exp}) or used before its {@code nbf};</li>
+ *   <li>no token is expired ({@code exp}) or used before its {@code nbf}
+ *       (with {@link #CLOCK_TOLERANCE_SECONDS} of clock skew on {@code nbf} only);</li>
  *   <li>the {@code prf[]} ancestry is recursively verified, rejecting cycles
  *       (a repeated {@code jti});</li>
  *   <li>capability attenuation: at every link up to the root, the child
@@ -33,6 +34,13 @@ import java.util.Set;
  * </ol>
  */
 public final class DelegationVerifier {
+
+    /**
+     * Seconds a not-before time ({@code nbf}, and a credential's
+     * {@code issuanceDate} / {@code validFrom}) may be ahead of the verifier
+     * clock. Expiry gets no tolerance.
+     */
+    public static final long CLOCK_TOLERANCE_SECONDS = 60;
 
     private DelegationVerifier() {}
 
@@ -168,11 +176,11 @@ public final class DelegationVerifier {
         return true;
     }
 
-    /** {@code nbf <= now < exp}. No clock skew is allowed, like the Python service (PyJWT leeway 0). */
+    /** {@code nbf <= now + CLOCK_TOLERANCE_SECONDS} and {@code now < exp} (no tolerance on exp). */
     private static boolean notExpired(Map<String, Object> payload, Instant now) {
         Object exp = payload.get("exp");
         Object nbf = payload.get("nbf");
-        if (nbf != null && ((Number) nbf).doubleValue() > now.getEpochSecond()) {
+        if (nbf != null && ((Number) nbf).doubleValue() > now.getEpochSecond() + CLOCK_TOLERANCE_SECONDS) {
             return false;
         }
         return exp == null || now.getEpochSecond() < Math.floor(((Number) exp).doubleValue());

@@ -6,8 +6,12 @@
 
 - Delegation chains: capabilities must narrow at every link up to the root.
   Before, only the given parent and child were compared.
-- Delegation chains: reject a token whose `nbf` is later than `now`, for every
-  token up to the root. No clock skew is allowed, as in the Python service.
+- Delegation chains: reject a token whose `nbf` is more than 60 seconds later
+  than `now`, for every token up to the root. `exp` gets no tolerance. The
+  tolerance is `DelegationVerifier.CLOCK_TOLERANCE_SECONDS`.
+- Credentials: reject an `issuanceDate` or `validFrom` more than 60 seconds
+  later than `now`, reported by the new `VerificationResult.notBefore()`. A
+  missing date is no failure. Before, a credential issued in the future passed.
 
 ## [0.4.3] - 2026-12-27
 

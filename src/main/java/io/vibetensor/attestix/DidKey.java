@@ -26,7 +26,8 @@ public final class DidKey {
     /**
      * Decode a {@code did:key:z...} string to the raw 32-byte Ed25519 public key.
      *
-     * @throws IllegalArgumentException if the prefix, multicodec, or length is wrong
+     * @throws IllegalArgumentException if the prefix, multicodec, or length is wrong,
+     *         or the key is small-order or non-canonically encoded
      */
     public static byte[] decode(String did) {
         if (did == null || !did.startsWith(DID_KEY_PREFIX)) {
@@ -37,7 +38,8 @@ public final class DidKey {
     }
 
     /**
-     * Decode the multibase portion ({@code z...}) of a did:key to the raw 32-byte key.
+     * Decode the multibase portion ({@code z...}) of a did:key to the raw 32-byte key,
+     * refusing small-order and non-canonical keys.
      */
     public static byte[] decodeMultibase(String multibase) {
         if (multibase == null || multibase.isEmpty() || multibase.charAt(0) != 'z') {
@@ -51,7 +53,12 @@ public final class DidKey {
         if (decoded[0] != ED25519_MULTICODEC_PREFIX[0] || decoded[1] != ED25519_MULTICODEC_PREFIX[1]) {
             throw new IllegalArgumentException("Not an ed25519-pub multicodec (expected 0xed01)");
         }
-        return Arrays.copyOfRange(decoded, 2, decoded.length);
+        byte[] key = Arrays.copyOfRange(decoded, 2, decoded.length);
+        String problem = io.vibetensor.attestix.crypto.Ed25519.pointProblem(key);
+        if (problem != null) {
+            throw new IllegalArgumentException("Refused did:key: " + problem);
+        }
+        return key;
     }
 
     /**
